@@ -31,7 +31,7 @@ pub async fn tauri_invoke_unit<A: Serialize>(cmd: &str, args: &A) -> Result<(), 
 }
 
 /// Subscribe to a Tauri event (e.g. `"open-file"`, `"tray-action"`, `"tauri://drag-drop"`).
-/// Leaks the closure for app lifetime so listeners stay active while Paperbat runs.
+/// Leaks the closure for app lifetime so listeners stay active while FolioWing runs.
 pub fn listen_tauri_event<F>(event: &'static str, handler: F)
 where
     F: FnMut(serde_json::Value) + 'static,
@@ -615,7 +615,7 @@ pub async fn pick_save_with_ext(
 }
 
 // ---------------------------------------------------------------------------
-// Complete Paperbat Tauri Backend API (46 Commands)
+// Complete FolioWing Tauri Backend API (46 Commands)
 // ---------------------------------------------------------------------------
 
 pub async fn get_startup_files() -> Result<Vec<String>, String> {

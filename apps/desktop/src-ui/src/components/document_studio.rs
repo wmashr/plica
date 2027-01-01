@@ -806,13 +806,13 @@ struct DragInteraction {
 }
 
 /// Radius of the active render window around the current page.
-const RENDER_WINDOW_RADIUS: usize = 5;
+const RENDER_WINDOW_RADIUS: usize = 2;
 /// Radius of retained page images around the current page (eviction hysteresis).
-const RENDER_KEEP_RADIUS: usize = 10;
-/// Pixel budget across retained page bitmaps (~192 MB decoded RGBA) so HiDPI
+const RENDER_KEEP_RADIUS: usize = 4;
+/// Pixel budget across retained page bitmaps (~80 MB decoded RGBA) so HiDPI
 /// zoomed pages cannot exceed the memory bound while normal 2x reading keeps
 /// the full sliding window.
-const MAX_RETAINED_RENDER_PIXELS: u64 = 48_000_000;
+const MAX_RETAINED_RENDER_PIXELS: u64 = 20_000_000;
 
 // Half-open window [start, end) around anchor_pos within the unique page list.
 fn render_window_bounds(len: usize, anchor_pos: usize, radius: usize) -> (usize, usize) {
@@ -1465,6 +1465,7 @@ pub fn DocumentStudio(
     let thumb_menu = RwSignal::new(None::<PageMenuState>);
     let grid_menu_open = RwSignal::new(false);
     let grid_menu_cancel = RwSignal::new(0u32);
+    let (compact, set_compact) = signal(false);
     let (presentation_mode, set_presentation_mode) = signal(false);
 
     // Resizable left & right drawer widths (persisted in localStorage, double-click handle to reset)
@@ -1554,7 +1555,7 @@ pub fn DocumentStudio(
         width: 0.22,
         height: 0.06,
     });
-    let (text_draft, set_text_draft) = signal("Reviewed by Paperbat".to_string());
+    let (text_draft, set_text_draft) = signal("Reviewed by FolioWing".to_string());
     let (text_size, set_text_size) = signal::<f32>(11.0);
     let text_drag = StoredValue::new(None::<(i32, i32, f32, f32)>);
     let note_drag = StoredValue::new(None::<(i32, i32, f32, f32)>);
@@ -3407,6 +3408,16 @@ pub fn DocumentStudio(
     // Keyboard shortcuts scoped to DocumentStudio (cleaned up cleanly on unmount)
     let key_handle =
         window_event_listener(leptos::ev::keydown, move |e: web_sys::KeyboardEvent| {
+            if compact.get_untracked() {
+                match e.key().as_str() {
+                    "Escape" => set_compact.set(false),
+                    "PageUp" | "ArrowLeft" => scroll_to_page(active_index.get_untracked().saturating_sub(1)),
+                    "PageDown" | "ArrowRight" => scroll_to_page((active_index.get_untracked()+1).min(pages.with_untracked(Vec::len).saturating_sub(1))),
+                    _ => return,
+                }
+                e.prevent_default();
+                return;
+            }
             let tag = e
                 .target()
                 .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
@@ -5196,7 +5207,7 @@ pub fn DocumentStudio(
                             tauri_api::add_sticky_note(
                                 &path,
                                 page,
-                                "Paperbat User",
+                                "FolioWing User",
                                 &comment,
                                 npos.x,
                                 npos.y,
@@ -5946,8 +5957,26 @@ pub fn DocumentStudio(
     view! {
         <>
             // 1. Secondary Sub-Nav Bar (Document Studio Top Bar + Undo/Redo/Save/Print)
+            <Show when=move || compact.get()>
+                <nav class="reader-bar" aria-label="Compact reader">
+                    <button class="btn" aria-label="Previous page" on:click=move |_| scroll_to_page(active_index.get_untracked().saturating_sub(1))>{svg_icon(IC_CHEVRON_UP,16,"currentColor")}</button>
+                    <span>{move || format!("{} / {}",active_index.get()+1,pages.with(Vec::len))}</span>
+                    <button class="btn" aria-label="Next page" on:click=move |_| scroll_to_page((active_index.get_untracked()+1).min(pages.with_untracked(Vec::len).saturating_sub(1)))>{svg_icon(IC_CHEVRON_DOWN,16,"currentColor")}</button>
+                    <button class="btn" aria-label="Zoom out" on:click=move |_| apply_anchored_zoom(visual_zoom.get_untracked()-0.1,None,false)>"−"</button>
+                    <button class="btn" title="Reset zoom" on:click=move |_| apply_anchored_zoom(1.0,None,false)>{move || format!("{:.0}%",visual_zoom.get()*100.0)}</button>
+                    <button class="btn" aria-label="Zoom in" on:click=move |_| apply_anchored_zoom(visual_zoom.get_untracked()+0.1,None,false)>"+"</button>
+                    <button class="btn btn-primary" title="Return to studio (Esc)" on:click=move |_| set_compact.set(false)>"Exit compact"</button>
+                </nav>
+            </Show>
             <div class="studio-subbar">
                 <div class="subbar-tabs">
+                    <button class="subbar-tab" title="View only · Esc to exit" on:click=move |_| {
+                        set_quick_mode.set(QuickMode::Select);
+                        set_active_tool.set(None);
+                        set_right_tab.set(None);
+                        set_left_open.set(false);
+                        set_compact.set(true);
+                    }>"Compact"</button>
                     <button
                         type="button"
                         class=move || if left_open.get() && active_tool.get().is_none() { "subbar-tab active" } else { "subbar-tab" }

@@ -309,9 +309,9 @@ const PALETTE_COMMANDS: &[PaletteItem] = &[
     PaletteItem {
         id: "default_app",
         title_key: "palette.default_app.title",
-        title: "Set Paperbat as Default PDF App",
+        title: "Set FolioWing as Default PDF App",
         sub_key: "palette.default_app.sub",
-        subtitle: "Register Paperbat to open local and downloaded PDFs",
+        subtitle: "Register FolioWing to open local and downloaded PDFs",
         badge_key: "palette.badge.ui",
         badge: "UI",
     },
@@ -1462,7 +1462,7 @@ pub fn App() -> impl IntoView {
                         kind: StatusKind::Ok,
                         text: i18n.tf(
                             "status.update_available",
-                            "Paperbat v{version} is available on GitHub Releases.",
+                            "FolioWing v{version} is available on GitHub Releases.",
                             &[("version", &ver)],
                         ),
                     });
@@ -1536,6 +1536,7 @@ pub fn App() -> impl IntoView {
         if let Some(win) = web_sys::window() {
             let closure = Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(
                 move |e: web_sys::KeyboardEvent| {
+                    if document().query_selector(".reader-bar").ok().flatten().is_some() { return; }
                     let ctrl = e.ctrl_key() || e.meta_key();
                     let key = e.key();
                     let tag = e
@@ -1727,18 +1728,18 @@ pub fn App() -> impl IntoView {
                     let msg = match code.as_str() {
                         "opened_windows_settings" => i18n.t(
                             "status.default_win_opened",
-                            "Opened Windows Default Apps. Select .pdf and choose Paperbat.",
+                            "Opened Windows Default Apps. Select .pdf and choose FolioWing.",
                         ),
                         "set_linux_default" | "set_macos_default" => {
                             set_is_default_pdf_app.try_set(true);
                             i18n.t(
                                 "status.default_linux_set",
-                                "Set Paperbat as your default PDF app.",
+                                "Set FolioWing as your default PDF app.",
                             )
                         }
                         _ => i18n.t(
                             "status.default_macos_guide",
-                            "In Finder, right-click any PDF -> Get Info -> Open with Paperbat -> Change All.",
+                            "In Finder, right-click any PDF -> Get Info -> Open with FolioWing -> Change All.",
                         ),
                     };
                     set_status.try_set(StatusMsg {
@@ -1903,7 +1904,7 @@ pub fn App() -> impl IntoView {
                                     wasm_bindgen_futures::spawn_local(async { let _ = tauri_api::quit_app().await; });
                                     set_menu_open.set(false);
                                 }>
-                                    {move || i18n.t("menu.quit", "Quit Paperbat")}
+                                    {move || i18n.t("menu.quit", "Quit FolioWing")}
                                 </button>
                             </div>
                         </Show>
@@ -2377,11 +2378,11 @@ pub fn App() -> impl IntoView {
                             if let Some(ver) = update_available_badge.get() {
                                 i18n.tf(
                                     "footer.version_update",
-                                    "Paperbat {current} (v{latest} available)",
+                                    "FolioWing {current} (v{latest} available)",
                                     &[("current", env!("CARGO_PKG_VERSION")), ("latest", &ver)],
                                 )
                             } else {
-                                format!("Paperbat {}", env!("CARGO_PKG_VERSION"))
+                                format!("FolioWing {}", env!("CARGO_PKG_VERSION"))
                             }
                         }}
                     </button>
@@ -2895,7 +2896,7 @@ pub fn App() -> impl IntoView {
                 <div class="modal-backdrop" on:click=move |_| set_browser_guide_open.set(false)>
                     <div class="modal" style="max-width:540px;width:92%" on:click=move |e| e.stop_propagation()>
                         <div class="modal-header">
-                            <h3>{move || i18n.t("browser_guide.title", "Open Web PDFs in Paperbat")}</h3>
+                            <h3>{move || i18n.t("browser_guide.title", "Open Web PDFs in FolioWing")}</h3>
                             <button type="button" class="mini-btn" on:click=move |_| set_browser_guide_open.set(false)>
                                 {svg_icon(IC_X, 15, "currentColor")}
                             </button>
@@ -2903,13 +2904,13 @@ pub fn App() -> impl IntoView {
                         <div style="display:flex;flex-direction:column;gap:12px;font-size:12.5px;line-height:1.5">
                             <div class="guide-step-card">
                                 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-                                    <strong>{move || i18n.t("browser_guide.step1", "1. Set Paperbat as your default PDF app")}</strong>
+                                    <strong>{move || i18n.t("browser_guide.step1", "1. Set FolioWing as your default PDF app")}</strong>
                                     <Show when=move || is_default_pdf_app.get()>
                                         <span class="sig-badge ok">{move || i18n.t("home.default_app.active", "Active")}</span>
                                     </Show>
                                 </div>
                                 <p style="color:var(--text-muted);margin:4px 0 8px">
-                                    {move || i18n.t("browser_guide.step1_desc", "Windows 11/10 protects .pdf defaults in System Settings. Click below to jump directly to Paperbat.")}
+                                    {move || i18n.t("browser_guide.step1_desc", "Windows 11/10 protects .pdf defaults in System Settings. Click below to jump directly to FolioWing.")}
                                 </p>
                                 <button type="button" class="btn btn-primary btn-sm" on:click=move |_| set_default_app_cb.run(())>
                                     {move || i18n.t("home.default_app.btn", "Set as Default PDF App")}
@@ -2934,7 +2935,7 @@ pub fn App() -> impl IntoView {
                                     <div>
                                         <strong>"Edge"</strong>
                                         <div style="font-size:11.5px;color:var(--text-muted)">
-                                            {move || i18n.t("browser_guide.edge", "Toggle Always download PDF files to open in Paperbat.")}
+                                            {move || i18n.t("browser_guide.edge", "Toggle Always download PDF files to open in FolioWing.")}
                                         </div>
                                     </div>
                                     <button type="button" class="btn btn-sm" on:click=move |_| {
@@ -2946,7 +2947,7 @@ pub fn App() -> impl IntoView {
                                     <div>
                                         <strong>"Firefox"</strong>
                                         <div style="font-size:11.5px;color:var(--text-muted)">
-                                            {move || i18n.t("browser_guide.firefox", "Under Applications -> PDF, select Use Paperbat.")}
+                                            {move || i18n.t("browser_guide.firefox", "Under Applications -> PDF, select Use FolioWing.")}
                                         </div>
                                     </div>
                                     <button type="button" class="btn btn-sm" on:click=move |_| {

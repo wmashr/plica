@@ -1651,51 +1651,51 @@ async fn cmd_set_default_pdf_app() -> Result<String, String> {
 
             let entries: Vec<(&str, Option<&str>, &str)> = vec![
                 (
-                    r"HKCU\Software\Classes\Paperbat.PDF",
+                    r"HKCU\Software\Classes\FolioWing.PDF",
                     None,
-                    "Paperbat PDF Document",
+                    "FolioWing PDF Document",
                 ),
                 (
-                    r"HKCU\Software\Classes\Paperbat.PDF",
+                    r"HKCU\Software\Classes\FolioWing.PDF",
                     Some("FriendlyTypeName"),
-                    "Paperbat PDF Document",
+                    "FolioWing PDF Document",
                 ),
                 (
-                    r"HKCU\Software\Classes\Paperbat.PDF\DefaultIcon",
+                    r"HKCU\Software\Classes\FolioWing.PDF\DefaultIcon",
                     None,
                     &icon_val,
                 ),
                 (
-                    r"HKCU\Software\Classes\Paperbat.PDF\shell\open\command",
+                    r"HKCU\Software\Classes\FolioWing.PDF\shell\open\command",
                     None,
                     &open_cmd,
                 ),
                 (
                     r"HKCU\Software\Classes\.pdf\OpenWithProgids",
-                    Some("Paperbat.PDF"),
+                    Some("FolioWing.PDF"),
                     "",
                 ),
                 (&app_types_key, Some(".pdf"), ""),
                 (&app_cmd_key, None, &open_cmd),
                 (
-                    r"HKCU\Software\Paperbat\Capabilities",
+                    r"HKCU\Software\FolioWing\Capabilities",
                     Some("ApplicationName"),
-                    "Paperbat",
+                    "FolioWing",
                 ),
                 (
-                    r"HKCU\Software\Paperbat\Capabilities",
+                    r"HKCU\Software\FolioWing\Capabilities",
                     Some("ApplicationDescription"),
                     "Free offline PDF viewer and editor",
                 ),
                 (
-                    r"HKCU\Software\Paperbat\Capabilities\FileAssociations",
+                    r"HKCU\Software\FolioWing\Capabilities\FileAssociations",
                     Some(".pdf"),
-                    "Paperbat.PDF",
+                    "FolioWing.PDF",
                 ),
                 (
                     r"HKCU\Software\RegisteredApplications",
-                    Some("Paperbat"),
-                    r"Software\Paperbat\Capabilities",
+                    Some("FolioWing"),
+                    r"Software\FolioWing\Capabilities",
                 ),
             ];
             for (key, value_name, data) in entries {
@@ -1717,7 +1717,7 @@ async fn cmd_set_default_pdf_app() -> Result<String, String> {
                     "/C",
                     "start",
                     "",
-                    "ms-settings:defaultapps?registeredAppUser=Paperbat",
+                    "ms-settings:defaultapps?registeredAppUser=FolioWing",
                 ])
                 .creation_flags(CREATE_NO_WINDOW)
                 .spawn();
@@ -1726,7 +1726,7 @@ async fn cmd_set_default_pdf_app() -> Result<String, String> {
         #[cfg(target_os = "linux")]
         {
             let status = std::process::Command::new("xdg-mime")
-                .args(["default", "dev.paperbat.pdf.desktop", "application/pdf"])
+                .args(["default", "com.wmashr.foliowing.desktop", "application/pdf"])
                 .status()
                 .map_err(|e| e.to_string())?;
             if status.success() {
@@ -1937,7 +1937,7 @@ pub fn run() {
             #[cfg(not(target_os = "android"))]
             {
                 let show_item =
-                    MenuItem::with_id(app, "show", "Open Paperbat", true, None::<&str>)?;
+                    MenuItem::with_id(app, "show", "Open FolioWing", true, None::<&str>)?;
                 let open_item =
                     MenuItem::with_id(app, "open_pdf", "Open PDF…", true, None::<&str>)?;
                 let combine_item =
@@ -1966,7 +1966,7 @@ pub fn run() {
                     None::<&str>,
                 )?;
                 let quit_item =
-                    MenuItem::with_id(app, "quit", "Quit Paperbat", true, None::<&str>)?;
+                    MenuItem::with_id(app, "quit", "Quit FolioWing", true, None::<&str>)?;
                 let tray_menu = Menu::with_items(
                     app,
                     &[
@@ -1985,7 +1985,7 @@ pub fn run() {
                 let close_to_tray_toggle = close_to_tray_item.clone();
 
                 let mut tray_builder = TrayIconBuilder::new()
-                    .tooltip("Paperbat - Free Offline PDF Studio (Click to open)")
+                    .tooltip("FolioWing - Free Offline PDF Studio (Click to open)")
                     .menu(&tray_menu)
                     .show_menu_on_left_click(false)
                     .on_menu_event(move |app, event| match event.id().as_ref() {
@@ -2191,7 +2191,7 @@ pub fn run() {
             printing::cmd_print_pdf,
         ])
         .build(tauri::generate_context!())
-        .expect("error while building Paperbat desktop application")
+        .expect("error while building FolioWing desktop application")
         .run(|app, event| match event {
             tauri::RunEvent::Exit => cleanup_session_temp(),
             #[cfg(target_os = "macos")]

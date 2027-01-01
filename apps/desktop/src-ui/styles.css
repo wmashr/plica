@@ -4832,3 +4832,15 @@ kbd,
   color: var(--danger-text);
   font-size: 12.5px;
 }
+.reader-bar {
+  display:flex; align-items:center; justify-content:center; gap:6px;
+  padding:6px; background:var(--bg-panel); font:500 13px "Segoe UI Variable", "Segoe UI", sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+.reader-bar .btn { min-width:32px; height:30px; border-radius:6px; }
+.reader-bar span { min-width:68px; text-align:center; }
+.app-shell:has(.reader-bar) :is(.chrome-bar,.studio-subbar,footer,.status-bar),
+.reader-bar ~ .studio-body > :not(.canvas-area),
+.reader-bar ~ .studio-body .canvas-area > :not(.viewer-scroll) { display:none!important; }
+.reader-bar ~ .studio-body .viewer-scroll { padding:16px; }
+.reader-bar ~ .studio-body .page-stage { pointer-events:none; }
