@@ -1,0 +1,33 @@
+name: Windows portable
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: windows-latest
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            apps/desktop/src-ui
+      - run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add wasm32-unknown-unknown
+          gh release download -R trunk-rs/trunk -p "trunk-x86_64-pc-windows-msvc.zip"
+          Expand-Archive trunk*.zip tools
+          ./tools/trunk.exe build --release --config apps/desktop/src-ui/Trunk.toml
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: |
+          cargo build --release --locked -p paperbat-desktop --features tauri/custom-protocol
+          Copy-Item target/release/paperbat-desktop.exe FolioWing.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FolioWing
+          path: FolioWing.exe
