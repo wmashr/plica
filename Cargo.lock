@@ -3447,7 +3447,7 @@ dependencies = [
 
 [[package]]
 name = "paperbat-cli"
-version = "1.1.7"
+version = "1.1.8"
 dependencies = [
  "base64 0.23.1",
  "clap",
@@ -3458,7 +3458,7 @@ dependencies = [
 
 [[package]]
 name = "paperbat-desktop"
-version = "1.1.7"
+version = "1.1.8"
 dependencies = [
  "arboard",
  "base64 0.23.1",
@@ -3523,7 +3523,7 @@ dependencies = [
 
 [[package]]
 name = "pdf-core"
-version = "1.1.7"
+version = "1.1.8"
 dependencies = [
  "base64 0.23.1",
  "flate2",

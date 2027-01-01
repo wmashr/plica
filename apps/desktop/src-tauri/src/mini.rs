@@ -20,6 +20,14 @@ thread_local! {static APP: RefCell<Option<Reader>> = const { RefCell::new(None) 
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
+fn outline_file() -> Option<PathBuf> {
+    Some(
+        PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+            .join("com.wmashr.plica")
+            .join("mini-white-border"),
+    )
+}
+
 fn pos_file(p: &Path) -> Option<PathBuf> {
     use std::hash::{Hash, Hasher};
     let mut key = std::collections::hash_map::DefaultHasher::new();
@@ -74,6 +82,7 @@ struct Reader {
     x: i32,
     y: i32,
     pin: bool,
+    white_border: bool,
     tools: bool,
     drag: Option<(i32, i32)>,
     auto: bool,
@@ -178,10 +187,13 @@ impl Reader {
             (5, "Auto on resize"),
             (6, "Duplicate window\tCtrl+Shift+N"),
             (7, "Always on top"),
+            (9, "White border"),
             (8, "Fit width\tCtrl+0"),
         ] {
-            let checked =
-                (id == 7 && self.pin) || (id == 5 && self.auto) || (id == 2 && !self.auto);
+            let checked = (id == 9 && self.white_border)
+                || (id == 7 && self.pin)
+                || (id == 5 && self.auto)
+                || (id == 2 && !self.auto);
             AppendMenuW(
                 m,
                 if checked { MF_CHECKED } else { MF_STRING },
@@ -205,6 +217,19 @@ impl Reader {
             6 => self.launch(h, "--mini"),
             7 => self.toggle_pin(h),
             8 => self.scale(1.),
+            9 => {
+                self.white_border = !self.white_border;
+                if let Some(path) = outline_file() {
+                    if self.white_border {
+                        if let Some(dir) = path.parent() {
+                            let _ = std::fs::create_dir_all(dir);
+                        }
+                        let _ = std::fs::write(path, b"on");
+                    } else {
+                        let _ = std::fs::remove_file(path);
+                    }
+                }
+            }
             _ => {}
         }
     }
@@ -478,6 +503,13 @@ impl Reader {
                 0xb7b7b7,
                 true,
             );
+        }
+        if self.white_border {
+            let edge = unit(1).max(1);
+            fill(0, 0, w, edge, 0xffffff);
+            fill(0, hgt - edge, w, hgt, 0xffffff);
+            fill(0, 0, edge, hgt, 0xffffff);
+            fill(w - edge, 0, w, hgt, 0xffffff);
         }
         BitBlt(screen, 0, 0, w, hgt, dc, 0, 0, SRCCOPY);
         SelectObject(dc, old);
@@ -758,6 +790,7 @@ pub fn run() -> bool {
                 x: 0,
                 y: 0,
                 pin: false,
+                white_border: outline_file().is_some_and(|p| p.is_file()),
                 tools: true,
                 drag: None,
                 auto: !args.iter().any(|v| v == "--mini"),
@@ -782,6 +815,13 @@ pub fn run() -> bool {
         if h.is_null() {
             return false;
         }
+        // Disable the automatic Windows 11 outline. A user-selected border is painted inside the client area.
+        #[link(name = "dwmapi")]
+        unsafe extern "system" {
+            fn DwmSetWindowAttribute(hwnd: HWND, attr: u32, value: *const u32, size: u32) -> i32;
+        }
+        let _ = DwmSetWindowAttribute(h, 34, &0xfffffffe, 4);
+        let _ = DwmSetWindowAttribute(h, 20, &1, 4);
         ShowWindow(h, SW_SHOW);
         UpdateWindow(h);
         SetTimer(h, 1, 2100, None);

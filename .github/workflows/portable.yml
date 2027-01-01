@@ -31,3 +31,17 @@ jobs:
         with:
           name: Plica
           path: Plica.exe
+  wizard:
+    needs: portable
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Plica
+      - name: Build and test setup wizard
+        run: ./packaging/plica/check-setup.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Setup
+          path: Plica-Setup.exe
