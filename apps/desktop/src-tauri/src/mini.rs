@@ -20,14 +20,6 @@ thread_local! {static APP: RefCell<Option<Reader>> = const { RefCell::new(None) 
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
-fn outline_file() -> Option<PathBuf> {
-    Some(
-        PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
-            .join("com.wmashr.plica")
-            .join("mini-white-border"),
-    )
-}
-
 fn pos_file(p: &Path) -> Option<PathBuf> {
     use std::hash::{Hash, Hasher};
     let mut key = std::collections::hash_map::DefaultHasher::new();
@@ -82,7 +74,6 @@ struct Reader {
     x: i32,
     y: i32,
     pin: bool,
-    white_border: bool,
     tools: bool,
     drag: Option<(i32, i32)>,
     auto: bool,
@@ -187,13 +178,10 @@ impl Reader {
             (5, "Auto on resize"),
             (6, "Duplicate window\tCtrl+Shift+N"),
             (7, "Always on top"),
-            (9, "White border"),
             (8, "Fit width\tCtrl+0"),
         ] {
-            let checked = (id == 9 && self.white_border)
-                || (id == 7 && self.pin)
-                || (id == 5 && self.auto)
-                || (id == 2 && !self.auto);
+            let checked =
+                (id == 7 && self.pin) || (id == 5 && self.auto) || (id == 2 && !self.auto);
             AppendMenuW(
                 m,
                 if checked { MF_CHECKED } else { MF_STRING },
@@ -217,19 +205,6 @@ impl Reader {
             6 => self.launch(h, "--mini"),
             7 => self.toggle_pin(h),
             8 => self.scale(1.),
-            9 => {
-                self.white_border = !self.white_border;
-                if let Some(path) = outline_file() {
-                    if self.white_border {
-                        if let Some(dir) = path.parent() {
-                            let _ = std::fs::create_dir_all(dir);
-                        }
-                        let _ = std::fs::write(path, b"on");
-                    } else {
-                        let _ = std::fs::remove_file(path);
-                    }
-                }
-            }
             _ => {}
         }
     }
@@ -504,13 +479,6 @@ impl Reader {
                 true,
             );
         }
-        if self.white_border {
-            let edge = unit(1).max(1);
-            fill(0, 0, w, edge, 0xffffff);
-            fill(0, hgt - edge, w, hgt, 0xffffff);
-            fill(0, 0, edge, hgt, 0xffffff);
-            fill(w - edge, 0, w, hgt, 0xffffff);
-        }
         BitBlt(screen, 0, 0, w, hgt, dc, 0, 0, SRCCOPY);
         SelectObject(dc, old);
         DeleteObject(bitmap);
@@ -519,13 +487,62 @@ impl Reader {
     }
 }
 
+thread_local! {
+    static SIZING: std::cell::Cell<Option<(u32,i32,i32,RECT)>> = const { std::cell::Cell::new(None) };
+}
+
 unsafe extern "system" fn proc(h: HWND, msg: u32, wp: usize, lp: isize) -> isize {
     // Keep synchronous Win32 callbacks outside the Reader borrow.
     let dpi = GetDpiForWindow(h).max(96) as i32;
     let u = |n: i32| n * dpi / 96;
     let (x, y) = (lp as i16 as i32, (lp >> 16) as i16 as i32);
     match msg {
-        WM_NCCALCSIZE => return 0,
+        WM_NCCALCSIZE | WM_NCPAINT => return 0,
+        WM_NCACTIVATE => return 1,
+        WM_NCLBUTTONDOWN if (HTLEFT..=HTBOTTOMRIGHT).contains(&(wp as u32)) => {
+            let mut rect = RECT::default();
+            GetWindowRect(h, &mut rect);
+            SetCapture(h);
+            SIZING.set(Some((wp as u32, x, y, rect)));
+            return 0;
+        }
+        WM_MOUSEMOVE if SIZING.get().is_some() => {
+            if let Some((edge, sx, sy, mut r)) = SIZING.get() {
+                let mut point = POINT { x, y };
+                ClientToScreen(h, &mut point);
+                let (dx, dy) = (point.x - sx, point.y - sy);
+                if matches!(edge, HTLEFT | HTTOPLEFT | HTBOTTOMLEFT) {
+                    r.left = (r.left + dx).min(r.right - u(280));
+                }
+                if matches!(edge, HTRIGHT | HTTOPRIGHT | HTBOTTOMRIGHT) {
+                    r.right = (r.right + dx).max(r.left + u(280));
+                }
+                if matches!(edge, HTTOP | HTTOPLEFT | HTTOPRIGHT) {
+                    r.top = (r.top + dy).min(r.bottom - u(240));
+                }
+                if matches!(edge, HTBOTTOM | HTBOTTOMLEFT | HTBOTTOMRIGHT) {
+                    r.bottom = (r.bottom + dy).max(r.top + u(240));
+                }
+                SetWindowPos(
+                    h,
+                    null_mut(),
+                    r.left,
+                    r.top,
+                    r.right - r.left,
+                    r.bottom - r.top,
+                    SWP_NOZORDER | SWP_NOACTIVATE,
+                );
+            }
+            return 0;
+        }
+        WM_CAPTURECHANGED | WM_LBUTTONUP | WM_CANCELMODE if SIZING.get().is_some() => {
+            SIZING.set(None);
+            if msg != WM_CAPTURECHANGED {
+                ReleaseCapture();
+            }
+            SetTimer(h, 3, 350, None);
+            return 0;
+        }
         WM_ERASEBKGND => return 1,
         WM_GETMINMAXINFO => {
             let mm = &mut *(lp as *mut MINMAXINFO);
@@ -609,7 +626,7 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, wp: usize, lp: isize) -> isize
             }
             WM_TIMER if wp == 3 => {
                 KillTimer(h, 3);
-                if a.auto && a.width >= u(420) && a.height >= u(330) {
+                if SIZING.get().is_none() && a.auto && a.width >= u(420) && a.height >= u(330) {
                     a.launch(
                         h,
                         if a.width >= u(960) && a.height >= u(560) {
@@ -790,7 +807,6 @@ pub fn run() -> bool {
                 x: 0,
                 y: 0,
                 pin: false,
-                white_border: outline_file().is_some_and(|p| p.is_file()),
                 tools: true,
                 drag: None,
                 auto: !args.iter().any(|v| v == "--mini"),
@@ -802,7 +818,7 @@ pub fn run() -> bool {
             WS_EX_APPWINDOW,
             class,
             w!("Plica — Mini"),
-            WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_SYSMENU,
+            WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
             width,

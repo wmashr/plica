@@ -1,4 +1,4 @@
-#define AppVersion "1.1.8"
+#define AppVersion "1.1.9"
 [Setup]
 AppId=com.wmashr.plica
 AppName=Plica
