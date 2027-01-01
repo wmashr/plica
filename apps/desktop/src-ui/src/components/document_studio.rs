@@ -1419,6 +1419,7 @@ fn remember_page_index(original_path: &str, index: usize) {
 
 #[component]
 pub fn DocumentStudio(
+    open_tabs: ReadSignal<Vec<OpenTab>>,
     tab: Signal<OpenTab>,
     home_prefs: ReadSignal<HomePrefs>,
     on_apply_edit: Callback<(String, String)>,
@@ -3435,6 +3436,36 @@ pub fn DocumentStudio(
         }
     };
 
+    wasm_bindgen_futures::spawn_local(async move {
+        if let Ok(Some((view,idx)))=tauri_api::tauri_invoke::<Option<(u8,usize)>,_>("cmd_mini_origin",&serde_json::json!({})).await {
+            if let Some(len)=pages.try_with_untracked(Vec::len){
+                preference.set(view);
+                let page=idx.min(len.saturating_sub(1));
+                set_active_index.set(page);
+                scroll_to_page_after_layout(page);
+            }
+        }
+    });
+    // A session with other tabs, pending changes or an undo history stays in-process.
+    Effect::new(move |_| {
+        if mode.get()!=1 {return}
+        let timer=set_timeout_with_handle(move || {
+            if mode.try_get_untracked()!=Some(1) {return}
+            let source=open_tabs.with_untracked(|tabs|{
+                if tabs.len()!=1{return None}
+                let t=&tabs[0];
+                if t.dirty || !t.undo_stack.is_empty() || !t.redo_stack.is_empty() || t.custom_title.is_some() {return None}
+                Some(t.original_path.clone())
+            });
+            if let Some(path)=source{
+                let args=serde_json::json!({"path":path,"page":active_index.get_untracked(),"auto":preference.get_untracked()==0});
+                wasm_bindgen_futures::spawn_local(async move {
+                    let _=tauri_api::tauri_invoke_unit("cmd_native_mini",&args).await;
+                });
+            }
+        },std::time::Duration::from_millis(450)).ok();
+        on_cleanup(move || {if let Some(t)=timer{t.clear();}});
+    });
     let fit_reader = move || {
         if let Some(el) = viewer_ref.try_get_untracked().flatten() {
             let (pw,_) = active_page_dims_pt();

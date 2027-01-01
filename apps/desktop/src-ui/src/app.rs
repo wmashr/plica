@@ -2326,6 +2326,7 @@ pub fn App() -> impl IntoView {
                         });
                         view! {
                             <DocumentStudio
+                                open_tabs=tabs
                                 tab=tab_sig
                                 home_prefs=home_prefs
                                 on_apply_edit=apply_edit_cb

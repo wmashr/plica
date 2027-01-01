@@ -367,6 +367,26 @@ async fn cmd_update_metadata(
 }
 
 #[tauri::command]
+fn cmd_mini_origin() -> Option<(u8,usize)> {
+    static TAKEN: AtomicBool = AtomicBool::new(false);
+    if TAKEN.swap(true,Ordering::SeqCst){return None;}
+    let page=std::env::args().find_map(|v|v.strip_prefix("--page=")?.parse::<usize>().ok())?;
+    let mode=if std::env::args().any(|v|v=="--compact"){2}else{3};
+    Some((mode,page))
+}
+
+#[tauri::command]
+fn cmd_native_mini(app: tauri::AppHandle,path:String,page:usize,auto:bool)->Result<(),String>{
+    if !cfg!(windows) || HAS_UNSAVED_TABS.load(Ordering::SeqCst) {return Err("Keep current session".into())}
+    let pdf=std::path::Path::new(&path);
+    if !pdf.is_absolute() || !pdf.is_file() || !pdf.extension().is_some_and(|v|v.eq_ignore_ascii_case("pdf")) || pdf.starts_with(std::env::temp_dir()) {return Err("Keep current session".into())}
+    std::process::Command::new(std::env::current_exe().map_err(|e|e.to_string())?)
+        .arg(if auto{"--mini-auto"}else{"--mini"}).arg(path).arg(format!("--page={page}"))
+        .spawn().map_err(|e|e.to_string())?;
+    cmd_quit_app(app);
+    Ok(())
+}
+#[tauri::command]
 fn cmd_quit_app(app: tauri::AppHandle) {
     cleanup_session_temp();
     app.exit(0);
@@ -2107,6 +2127,8 @@ pub fn run() {
             cmd_import_android_file,
             cmd_update_metadata,
             cmd_quit_app,
+            cmd_mini_origin,
+            cmd_native_mini,
             cmd_create_temp_output,
             cmd_copy_file,
             cmd_get_desktop_settings,

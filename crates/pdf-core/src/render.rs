@@ -506,3 +506,29 @@ mod tests {
         assert!((s_hidpi - 5.0).abs() < 1e-4);
     }
 }
+
+/// One open document for the native Windows reader. No compressed page cache.
+pub struct MiniPdf(Pdf);
+impl MiniPdf {
+    pub fn open(path: &Path) -> Result<Self> {
+        let pdf = parse_pdf(std::fs::read(path)?)?;
+        if pdf.pages().len()==0 {
+            return Err(PdfError::Render("Empty PDF".into()));
+        }
+        Ok(Self(pdf))
+    }
+    pub fn dimensions(&self) -> Vec<(f32,f32)> {
+        let pages=self.0.pages();
+        (0..pages.len()).map(|i|pages[i].render_dimensions()).collect()
+    }
+    pub fn raster(&self, index:usize, width:i32) -> (i32,i32,Vec<u8>) {
+        let pages=self.0.pages();
+        let page=&pages[index];
+        let (w,h)=page.render_dimensions();
+        let requested=(width as f32/w.max(1.)).min((1_600_000.0/(w*h).max(1.)).sqrt());
+        let pix=render_page_pixmap(page,&RenderCache::new(),safe_render_scale(w,h,requested,0.0001,6.));
+        let mut data=pix.data_as_u8_slice().to_vec();
+        for p in data.chunks_exact_mut(4) { p.swap(0,2); }
+        (pix.width() as i32,pix.height() as i32,data)
+    }
+}
