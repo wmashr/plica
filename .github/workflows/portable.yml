@@ -27,7 +27,7 @@ jobs:
       - run: |
           cargo build --release --locked -p paperbat-desktop --features tauri/custom-protocol
           Copy-Item target/release/paperbat-desktop.exe Plica.exe
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Plica
           path: Plica.exe
@@ -41,7 +41,7 @@ jobs:
           name: Plica
       - name: Build and test setup wizard
         run: ./packaging/plica/check-setup.ps1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Setup
           path: Plica-Setup.exe
