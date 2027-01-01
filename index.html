@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plica — A PDF reader for Windows</title>
+<meta name="description" content="Read beside a lecture, mark up a document or edit a PDF. Plica is a free, offline PDF reader and editor for Windows, built in Rust.">
+<link rel="icon" href="icon.png">
+<style>
+*{box-sizing:border-box}
+:root{font:16px/1.55 "Segoe UI Variable","Segoe UI",Arial,sans-serif;color:#101932;--blue:#154cf5}
+body{margin:0;background:#f9fbff}
+header,main,footer{max-width:1240px;margin:auto;padding:0 5%}
+header,footer,.brand,.links,.download,.modes,nav{display:flex;align-items:center}
+header,footer,.modes{justify-content:space-between}
+header{height:88px}
+a{color:inherit;text-underline-offset:4px}
+header a,.download,.brand{text-decoration:none}
+.brand{font-size:25px;font-weight:700;letter-spacing:-1px;gap:10px}
+.links{gap:25px;font-size:15px;font-weight:600}
+.links a:hover,footer a:hover{color:var(--blue)}
+.hero{text-align:center;padding:65px 0 56px}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(46px,6.6vw,88px);line-height:1.04;letter-spacing:-.064em;font-weight:650}
+h1 span{color:var(--blue)}
+.hero p{max-width:570px;margin:22px auto 28px;font-size:clamp(17px,2vw,20px);color:#465677}
+.download{width:fit-content;margin:auto;padding:14px 24px;gap:12px;border-radius:12px;background:var(--blue);color:white;font-weight:600;box-shadow:0 6px 18px #1845dd25}
+.download:hover{background:#143ed4}
+small{display:block;margin-top:13px;color:#526485}
+.demo{background:linear-gradient(140deg,#e3edff,#c2d8ff 62%,#a7e7fa);border-radius:28px;padding:28px 5% 0;overflow:hidden}
+.modes{gap:20px;margin-bottom:26px}
+nav{gap:3px;background:#ffffff96;border-radius:12px;padding:4px}
+button{font:600 15px "Segoe UI",sans-serif;color:#193868;background:none;border:0;padding:10px 18px;border-radius:9px;cursor:pointer}
+button[aria-selected=true]{color:white;background:#102047}
+#detail{max-width:420px;line-height:1.4;color:#20355d}
+figure{display:flex;align-items:flex-start;justify-content:center;min-height:340px;padding-bottom:36px}
+figure img{display:block;max-width:100%;max-height:660px;width:auto;border-radius:10px;box-shadow:0 16px 36px #11255433}
+.features{display:grid;grid-template-columns:repeat(3,1fr);gap:42px;padding:66px 0}
+h2{font-weight:650;font-size:23px;letter-spacing:-.035em;margin-bottom:8px}
+.features p,footer{color:#4a5a77}
+footer{padding-block:28px 40px;font-size:14px;border-top:1px solid #dfe6f4;gap:22px;flex-wrap:wrap}
+@media(max-width:760px){header{height:66px}.links{gap:14px;font-size:14px}.hero{padding:42px 0}.modes{flex-direction:column;text-align:center;gap:14px}.features{grid-template-columns:1fr;gap:24px;padding:36px 0}figure{min-height:0;padding-bottom:24px}.demo{padding-top:18px;border-radius:18px}button{padding:9px 12px;font-size:14px}#detail{min-height:46px;font-size:15px}.brand{font-size:22px}}
+</style>
+</head>
+<body>
+<header><a class="brand" href="./"><img width="38" height="38" alt="" src="icon.png">Plica</a><div class="links"><a href="#views">Views</a><a href="https://github.com/wmashr/plica">GitHub ↗</a></div></header>
+<main>
+<section class="hero">
+<h1>One PDF. <span>Three views.</span></h1>
+<p>Read beside a lecture or spread out to edit. Plica switches views as you resize the window.</p>
+<a class="download" href="https://github.com/wmashr/plica/releases/latest/download/Plica.exe"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M0 0h8v8H0zM10 0h8v8h-8zM0 10h8v8H0zM10 10h8v8h-8z"/></svg>Download for Windows</a>
+<small>Free · Windows x64 · Portable EXE · Requires WebView2</small>
+</section>
+<section id="views" class="demo" aria-label="Plica screenshots">
+<div class="modes"><nav aria-label="Preview mode" role="tablist">
+<button role="tab" aria-selected="false">Mini</button><button role="tab" aria-selected="false">Compact</button><button role="tab" aria-selected="true">Studio</button>
+</nav>
+<p id="detail" aria-live="polite">Edit, sign and organize pages with the full toolbar.</p></div>
+<figure role="tabpanel"><a id="full" href="studio.jpg" title="Open full screenshot"><img id="shot" src="studio.jpg" alt="Plica in Studio view"></a></figure>
+</section>
+<section class="features">
+<div><h2>Make room for class</h2><p>Shrink the window to 280 × 240 and pin Mini above your video call. Move the pointer to bring back page controls.</p></div>
+<div><h2>Choose your layout</h2><p>Leave Auto on, or pick a view in the upper left to keep it as you resize. Press Esc in a reader view to return to Studio.</p></div>
+<div><h2>Work offline</h2><p>Open PDFs on your PC without an account. Plica uses Rust to render pages as you read and limits how many it keeps in memory.</p></div>
+</section>
+</main>
+<footer><span>Made by <a href="https://github.com/wmashr">wmashr</a> · Based on <a href="https://github.com/TargetZero1/paperbat">Paperbat</a> by Vijay Brara and contributors</span><a href="https://github.com/wmashr/plica/blob/main/LICENSE">MIT license</a></footer>
+<script>
+const tabs=[...document.querySelectorAll("button")], notes=["Pin a small PDF window beside a call. The controls fade while you read.","Keep page navigation and zoom in one slim bar.","Edit, sign and organize pages with the full toolbar."];
+function choose(i){
+ tabs.forEach((t,j)=>{t.setAttribute("aria-selected",String(i===j));t.tabIndex=i===j?0:-1});
+ const name=tabs[i].textContent,file=name.toLowerCase()+".jpg";
+ document.querySelector("#detail").textContent=notes[i];
+ document.querySelector("#full").href=file;
+ const shot=document.querySelector("#shot");shot.alt="Plica in "+name+" view";shot.src=file;
+}
+tabs.forEach((t,i)=>{t.onclick=()=>choose(i);t.onkeydown=e=>{if(["ArrowLeft","ArrowRight"].includes(e.key)){const j=(i+(e.key==="ArrowRight"?1:2))%3;choose(j);tabs[j].focus()}}});
+choose(2);
+</script>
+</body></html>
