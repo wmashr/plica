@@ -1,5 +1,9 @@
 # Plica
 
+[Website](https://wmashr.github.io/plica/) · [Download Plica.exe for Windows x64](https://github.com/wmashr/plica/releases/latest/download/Plica.exe)
+
+![Plica Studio](site/studio.jpg)
+
 A Windows PDF reader and editor by wmashr. Built in Rust with Tauri, Leptos and Hayro.
 
 Open a PDF and resize the window. Auto selects Mini below 420 × 330, Compact below 960 × 560 and Studio for larger windows. Either dimension can trigger the smaller layout. Use the top-left dropdown to lock a mode or resume Auto. Mini has a pin for always on top and floating controls that fade after two seconds. Press Esc to enter Studio. Reader modes hide editing tools without changing PDF permissions.
