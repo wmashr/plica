@@ -806,13 +806,13 @@ struct DragInteraction {
 }
 
 /// Radius of the active render window around the current page.
-const RENDER_WINDOW_RADIUS: usize = 2;
+const RENDER_WINDOW_RADIUS: usize = 1;
 /// Radius of retained page images around the current page (eviction hysteresis).
-const RENDER_KEEP_RADIUS: usize = 4;
-/// Pixel budget across retained page bitmaps (~80 MB decoded RGBA) so HiDPI
+const RENDER_KEEP_RADIUS: usize = 2;
+/// Pixel budget across retained page bitmaps (~56 MB decoded RGBA) so HiDPI
 /// zoomed pages cannot exceed the memory bound while normal 2x reading keeps
 /// the full sliding window.
-const MAX_RETAINED_RENDER_PIXELS: u64 = 20_000_000;
+const MAX_RETAINED_RENDER_PIXELS: u64 = 14_000_000;
 
 // Half-open window [start, end) around anchor_pos within the unique page list.
 fn render_window_bounds(len: usize, anchor_pos: usize, radius: usize) -> (usize, usize) {
@@ -1443,7 +1443,7 @@ pub fn DocumentStudio(
     );
 
     // Layout & active mode signals
-    let (left_open, set_left_open) = signal(true);
+    let (left_open, set_left_open) = signal(false);
     let (active_tool, set_active_tool) = signal::<Option<StudioToolId>>(None);
     let (quick_mode, set_quick_mode) = signal(QuickMode::Select);
     let (right_tab, set_right_tab) = signal::<Option<RightDrawerTab>>(None);
@@ -1465,7 +1465,36 @@ pub fn DocumentStudio(
     let thumb_menu = RwSignal::new(None::<PageMenuState>);
     let grid_menu_open = RwSignal::new(false);
     let grid_menu_cancel = RwSignal::new(0u32);
-    let (compact, set_compact) = signal(false);
+    let viewport = || {
+        web_sys::window().and_then(|w| w.document()).and_then(|d| d.document_element())
+            .map(|e| (e.client_width(), e.client_height())).unwrap_or((1180,780))
+    };
+    let size = RwSignal::new(viewport());
+    let preference = RwSignal::new(0u8);
+    let pinned = RwSignal::new(false);
+    let mode = Memo::new(move |_| {
+        let (w,h) = size.get();
+        match preference.get() {
+            0 if w < 420 || h < 330 => 1,
+            0 if w < 960 || h < 560 => 2,
+            0 => 3,
+            n => n,
+        }
+    });
+    let compact = Memo::new(move |_| mode.get() != 3);
+    let show_controls = RwSignal::new(true);
+    let hide_timer = StoredValue::new_local(None::<TimeoutHandle>);
+    let reveal = move || {
+        if mode.get_untracked() != 1 { return; }
+        show_controls.set(true);
+        if let Some(timer) = hide_timer.get_value() { timer.clear(); }
+        hide_timer.set_value(set_timeout_with_handle(move || { show_controls.try_set(false); },
+            std::time::Duration::from_millis(2000)).ok());
+    };
+    on_cleanup(move || {
+        if let Some(timer) = hide_timer.try_get_value().flatten() { timer.clear(); }
+        tauri_api::window_action("set_always_on_top",false);
+    });
     let (presentation_mode, set_presentation_mode) = signal(false);
 
     // Resizable left & right drawer widths (persisted in localStorage, double-click handle to reset)
@@ -1555,7 +1584,7 @@ pub fn DocumentStudio(
         width: 0.22,
         height: 0.06,
     });
-    let (text_draft, set_text_draft) = signal("Reviewed by FolioWing".to_string());
+    let (text_draft, set_text_draft) = signal("Reviewed by Plica".to_string());
     let (text_size, set_text_size) = signal::<f32>(11.0);
     let text_drag = StoredValue::new(None::<(i32, i32, f32, f32)>);
     let note_drag = StoredValue::new(None::<(i32, i32, f32, f32)>);
@@ -3093,6 +3122,7 @@ pub fn DocumentStudio(
         let grid_open = organize_grid_open.get();
         let (path, page_count) = tab.with(|t| (t.meta.file_path.clone(), t.meta.page_count));
         if rtab != Some(RightDrawerTab::Thumbnails) && !grid_open {
+            thumb_gen.set_value(thumb_gen.get_value().wrapping_add(1));
             return;
         }
         let my_gen = thumb_gen.get_value().wrapping_add(1);
@@ -3405,14 +3435,52 @@ pub fn DocumentStudio(
         }
     };
 
+    let fit_reader = move || {
+        if let Some(el) = viewer_ref.try_get_untracked().flatten() {
+            let (pw,_) = active_page_dims_pt();
+            apply_anchored_zoom(((el.client_width() as f32 - 18.0) / pw).clamp(0.3,3.0),None,true);
+        }
+    };
+    Effect::new(move |_| {
+        let current = mode.get();
+        if current == 1 { reveal(); }
+        if current != 1 && pinned.get_untracked() {
+            pinned.set(false);
+            tauri_api::window_action("set_always_on_top",false);
+        }
+        if current != 3 {
+            set_quick_mode.set(QuickMode::Select);
+            set_active_tool.set(None);
+            set_left_open.set(false);
+            set_right_tab.set(None);
+            set_organize_grid_open.set(false);
+            set_presentation_mode.set(false);
+        }
+    });
+    Effect::new(move |_| {
+        let _ = size.get();
+        let _ = tab.with(|t| t.id.clone());
+        if compact.get() {
+            request_animation_frame(move || {
+                if compact.try_get_untracked() == Some(true) { fit_reader(); }
+            });
+        }
+    });
+
     // Keyboard shortcuts scoped to DocumentStudio (cleaned up cleanly on unmount)
     let key_handle =
         window_event_listener(leptos::ev::keydown, move |e: web_sys::KeyboardEvent| {
+            match e.key().as_str() {
+                "F2" => preference.set(1),
+                "F3" => preference.set(2),
+                "F4" if !e.alt_key() && e.shift_key() => preference.set(0),
+                _ => {}
+            }
             if compact.get_untracked() {
                 match e.key().as_str() {
                     "+" | "=" => apply_anchored_zoom(visual_zoom.get_untracked()+0.1,None,false),
                     "-" => apply_anchored_zoom(visual_zoom.get_untracked()-0.1,None,false),
-                    "Escape" => set_compact.set(false),
+                    "Escape" => preference.set(3),
                     "PageUp" | "ArrowLeft" => scroll_to_page(active_index.get_untracked().saturating_sub(1)),
                     "PageDown" | "ArrowRight" => scroll_to_page((active_index.get_untracked()+1).min(pages.with_untracked(Vec::len).saturating_sub(1))),
                     _ => return,
@@ -3748,6 +3816,7 @@ pub fn DocumentStudio(
     on_cleanup(move || selection_mouseup_handle.remove());
 
     let dpr_handle = window_event_listener(leptos::ev::resize, move |_| {
+        size.set(viewport());
         let next = viewer_dpr();
         if (dpr.get_untracked() - next).abs() > 1e-3 {
             set_dpr.set(next);
@@ -5209,7 +5278,7 @@ pub fn DocumentStudio(
                             tauri_api::add_sticky_note(
                                 &path,
                                 page,
-                                "FolioWing User",
+                                "Plica User",
                                 &comment,
                                 npos.x,
                                 npos.y,
@@ -5959,26 +6028,37 @@ pub fn DocumentStudio(
     view! {
         <>
             // 1. Secondary Sub-Nav Bar (Document Studio Top Bar + Undo/Redo/Save/Print)
+            <select class="view-choice" aria-label="View mode" title="Choose a view or resize automatically"
+                prop:value=move || preference.get().to_string()
+                on:change=move |ev| preference.set(event_target_value(&ev).parse::<u8>().unwrap_or(0))>
+                <option value="0">{move || match mode.get() {1=>"Auto · Mini",2=>"Auto · Compact",_=>"Auto · Studio"}}</option>
+                <option value="1">"Mini"</option>
+                <option value="2">"Compact"</option>
+                <option value="3">"Studio"</option>
+            </select>
             <Show when=move || compact.get()>
-                <nav class="reader-bar" aria-label="Compact reader">
+                <nav class="reader-bar" class:mini=move || mode.get()==1 data-tauri-drag-region="">
+                    <img class="plica-mark" src="/logo.png" title="Plica by wmashr · Based on Paperbat" />
+                    <span class="reader-name" data-tauri-drag-region="">{move || tab.with(|t| t.meta.file_name.clone())}</span>
+                    <button class="pin" class:pinned=move || pinned.get() title="Always on top" aria-label="Always on top"
+                        on:click=move |_| {
+                            pinned.update(|v| *v = !*v);
+                            tauri_api::window_action("set_always_on_top",pinned.get_untracked());
+                        }>{svg_icon(IC_PIN,15,"currentColor")}</button>
+                    <div class="read-tools" class:faded=move || !show_controls.get()>
                     <button class="btn" aria-label="Previous page" on:click=move |_| scroll_to_page(active_index.get_untracked().saturating_sub(1))>{svg_icon(IC_CHEVRON_UP,16,"currentColor")}</button>
                     <span>{move || format!("{} / {}",active_index.get()+1,pages.with(Vec::len))}</span>
                     <button class="btn" aria-label="Next page" on:click=move |_| scroll_to_page((active_index.get_untracked()+1).min(pages.with_untracked(Vec::len).saturating_sub(1)))>{svg_icon(IC_CHEVRON_DOWN,16,"currentColor")}</button>
                     <button class="btn" aria-label="Zoom out" on:click=move |_| apply_anchored_zoom(visual_zoom.get_untracked()-0.1,None,false)>"−"</button>
-                    <button class="btn" title="Reset zoom" on:click=move |_| apply_anchored_zoom(1.0,None,false)>{move || format!("{:.0}%",visual_zoom.get()*100.0)}</button>
+                    <button class="btn" title="Fit width" on:click=move |_| fit_reader()>{move || format!("{:.0}%",visual_zoom.get()*100.0)}</button>
                     <button class="btn" aria-label="Zoom in" on:click=move |_| apply_anchored_zoom(visual_zoom.get_untracked()+0.1,None,false)>"+"</button>
-                    <button class="btn btn-primary" title="Return to studio (Esc)" on:click=move |_| set_compact.set(false)>"Exit compact"</button>
+
+                    </div>
                 </nav>
             </Show>
             <div class="studio-subbar">
                 <div class="subbar-tabs">
-                    <button class="subbar-tab" title="View only · Esc to exit" on:click=move |_| {
-                        set_quick_mode.set(QuickMode::Select);
-                        set_active_tool.set(None);
-                        set_right_tab.set(None);
-                        set_left_open.set(false);
-                        set_compact.set(true);
-                    }>"Compact"</button>
+                    <button class="subbar-tab" on:click=move |_| set_right_tab.update(|t| *t = if *t == Some(RightDrawerTab::Thumbnails) {None} else {Some(RightDrawerTab::Thumbnails)})>"Pages"</button>
                     <button
                         type="button"
                         class=move || if left_open.get() && active_tool.get().is_none() { "subbar-tab active" } else { "subbar-tab" }
@@ -6155,7 +6235,7 @@ pub fn DocumentStudio(
             </div>
 
             // Main 4-Zone Document Studio
-            <div class="studio-body">
+            <div class="studio-body" on:pointermove=move |_| reveal() on:pointerdown=move |_| reveal()>
                 // 2. Left All Tools Drawer (resizable)
                 <Show when=move || left_open.get()>
                     <aside

@@ -1599,7 +1599,7 @@ async fn cmd_check_default_pdf_app() -> bool {
                 && o.status.success()
             {
                 let stdout = String::from_utf8_lossy(&o.stdout).to_ascii_lowercase();
-                return stdout.contains("foliowing.pdf");
+                return stdout.contains("plica.pdf");
             }
             false
         }
@@ -1612,7 +1612,7 @@ async fn cmd_check_default_pdf_app() -> bool {
                 && o.status.success()
             {
                 let stdout = String::from_utf8_lossy(&o.stdout).to_ascii_lowercase();
-                return stdout.contains("foliowing");
+                return stdout.contains("plica");
             }
             false
         }
@@ -1641,7 +1641,7 @@ async fn cmd_set_default_pdf_app() -> Result<String, String> {
             let exe_name = exe
                 .file_name()
                 .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_else(|| "FolioWing.exe".to_string());
+                .unwrap_or_else(|| "Plica.exe".to_string());
             let open_cmd = format!("\"{exe_s}\" \"%1\"");
             let icon_val = format!("{exe_s},0");
             let app_key = format!(r"HKCU\Software\Classes\Applications\{exe_name}");
@@ -1651,51 +1651,51 @@ async fn cmd_set_default_pdf_app() -> Result<String, String> {
 
             let entries: Vec<(&str, Option<&str>, &str)> = vec![
                 (
-                    r"HKCU\Software\Classes\FolioWing.PDF",
+                    r"HKCU\Software\Classes\Plica.PDF",
                     None,
-                    "FolioWing PDF Document",
+                    "Plica PDF Document",
                 ),
                 (
-                    r"HKCU\Software\Classes\FolioWing.PDF",
+                    r"HKCU\Software\Classes\Plica.PDF",
                     Some("FriendlyTypeName"),
-                    "FolioWing PDF Document",
+                    "Plica PDF Document",
                 ),
                 (
-                    r"HKCU\Software\Classes\FolioWing.PDF\DefaultIcon",
+                    r"HKCU\Software\Classes\Plica.PDF\DefaultIcon",
                     None,
                     &icon_val,
                 ),
                 (
-                    r"HKCU\Software\Classes\FolioWing.PDF\shell\open\command",
+                    r"HKCU\Software\Classes\Plica.PDF\shell\open\command",
                     None,
                     &open_cmd,
                 ),
                 (
                     r"HKCU\Software\Classes\.pdf\OpenWithProgids",
-                    Some("FolioWing.PDF"),
+                    Some("Plica.PDF"),
                     "",
                 ),
                 (&app_types_key, Some(".pdf"), ""),
                 (&app_cmd_key, None, &open_cmd),
                 (
-                    r"HKCU\Software\FolioWing\Capabilities",
+                    r"HKCU\Software\Plica\Capabilities",
                     Some("ApplicationName"),
-                    "FolioWing",
+                    "Plica",
                 ),
                 (
-                    r"HKCU\Software\FolioWing\Capabilities",
+                    r"HKCU\Software\Plica\Capabilities",
                     Some("ApplicationDescription"),
                     "Free offline PDF viewer and editor",
                 ),
                 (
-                    r"HKCU\Software\FolioWing\Capabilities\FileAssociations",
+                    r"HKCU\Software\Plica\Capabilities\FileAssociations",
                     Some(".pdf"),
-                    "FolioWing.PDF",
+                    "Plica.PDF",
                 ),
                 (
                     r"HKCU\Software\RegisteredApplications",
-                    Some("FolioWing"),
-                    r"Software\FolioWing\Capabilities",
+                    Some("Plica"),
+                    r"Software\Plica\Capabilities",
                 ),
             ];
             for (key, value_name, data) in entries {
@@ -1717,7 +1717,7 @@ async fn cmd_set_default_pdf_app() -> Result<String, String> {
                     "/C",
                     "start",
                     "",
-                    "ms-settings:defaultapps?registeredAppUser=FolioWing",
+                    "ms-settings:defaultapps?registeredAppUser=Plica",
                 ])
                 .creation_flags(CREATE_NO_WINDOW)
                 .spawn();
@@ -1726,7 +1726,7 @@ async fn cmd_set_default_pdf_app() -> Result<String, String> {
         #[cfg(target_os = "linux")]
         {
             let status = std::process::Command::new("xdg-mime")
-                .args(["default", "com.wmashr.foliowing.desktop", "application/pdf"])
+                .args(["default", "com.wmashr.plica.desktop", "application/pdf"])
                 .status()
                 .map_err(|e| e.to_string())?;
             if status.success() {
@@ -1937,7 +1937,7 @@ pub fn run() {
             #[cfg(not(target_os = "android"))]
             {
                 let show_item =
-                    MenuItem::with_id(app, "show", "Open FolioWing", true, None::<&str>)?;
+                    MenuItem::with_id(app, "show", "Open Plica", true, None::<&str>)?;
                 let open_item =
                     MenuItem::with_id(app, "open_pdf", "Open PDF…", true, None::<&str>)?;
                 let combine_item =
@@ -1966,7 +1966,7 @@ pub fn run() {
                     None::<&str>,
                 )?;
                 let quit_item =
-                    MenuItem::with_id(app, "quit", "Quit FolioWing", true, None::<&str>)?;
+                    MenuItem::with_id(app, "quit", "Quit Plica", true, None::<&str>)?;
                 let tray_menu = Menu::with_items(
                     app,
                     &[
@@ -1985,7 +1985,7 @@ pub fn run() {
                 let close_to_tray_toggle = close_to_tray_item.clone();
 
                 let mut tray_builder = TrayIconBuilder::new()
-                    .tooltip("FolioWing - Free Offline PDF Studio (Click to open)")
+                    .tooltip("Plica (Click to open)")
                     .menu(&tray_menu)
                     .show_menu_on_left_click(false)
                     .on_menu_event(move |app, event| match event.id().as_ref() {
@@ -2191,7 +2191,7 @@ pub fn run() {
             printing::cmd_print_pdf,
         ])
         .build(tauri::generate_context!())
-        .expect("error while building FolioWing desktop application")
+        .expect("error while building Plica desktop application")
         .run(|app, event| match event {
             tauri::RunEvent::Exit => cleanup_session_temp(),
             #[cfg(target_os = "macos")]

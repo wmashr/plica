@@ -26,8 +26,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - run: |
           cargo build --release --locked -p paperbat-desktop --features tauri/custom-protocol
-          Copy-Item target/release/paperbat-desktop.exe FolioWing.exe
+          Copy-Item target/release/paperbat-desktop.exe Plica.exe
       - uses: actions/upload-artifact@v4
         with:
-          name: FolioWing
-          path: FolioWing.exe
+          name: Plica
+          path: Plica.exe

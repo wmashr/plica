@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "FolioWing",
+  "productName": "Plica",
   "version": "1.1.7",
-  "identifier": "com.wmashr.foliowing",
+  "identifier": "com.wmashr.plica",
   "build": {
     "beforeDevCommand": "trunk serve --config src-ui/Trunk.toml",
     "devUrl": "http://127.0.0.1:1420",
@@ -12,11 +12,11 @@
   "app": {
     "windows": [
       {
-        "title": "FolioWing — Free Offline PDF Studio",
+        "title": "Plica",
         "width": 1320,
         "height": 860,
-        "minWidth": 900,
-        "minHeight": 620,
+        "minWidth": 280,
+        "minHeight": 240,
         "resizable": true,
         "center": true
       }
@@ -41,7 +41,7 @@
     "fileAssociations": [
       {
         "ext": ["pdf"],
-        "name": "FolioWing.PDF",
+        "name": "Plica.PDF",
         "description": "Portable Document Format (.pdf)",
         "mimeType": "application/pdf",
         "role": "Editor"

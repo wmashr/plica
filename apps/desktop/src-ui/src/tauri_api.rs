@@ -31,7 +31,7 @@ pub async fn tauri_invoke_unit<A: Serialize>(cmd: &str, args: &A) -> Result<(), 
 }
 
 /// Subscribe to a Tauri event (e.g. `"open-file"`, `"tray-action"`, `"tauri://drag-drop"`).
-/// Leaks the closure for app lifetime so listeners stay active while FolioWing runs.
+/// Leaks the closure for app lifetime so listeners stay active while Plica runs.
 pub fn listen_tauri_event<F>(event: &'static str, handler: F)
 where
     F: FnMut(serde_json::Value) + 'static,
@@ -615,7 +615,7 @@ pub async fn pick_save_with_ext(
 }
 
 // ---------------------------------------------------------------------------
-// Complete FolioWing Tauri Backend API (46 Commands)
+// Complete Plica Tauri Backend API (46 Commands)
 // ---------------------------------------------------------------------------
 
 pub async fn get_startup_files() -> Result<Vec<String>, String> {
@@ -1958,4 +1958,11 @@ mod insert_wire_tests {
         assert_eq!(report.pages_affected, 2);
         assert_eq!(report.matched_samples, vec!["a***@b.com"]);
     }
+}
+
+pub fn window_action(action: &'static str, value: bool) {
+    wasm_bindgen_futures::spawn_local(async move {
+        let args = serde_json::json!({"label":"main", "value":value});
+        let _ = tauri_invoke_unit(&format!("plugin:window|{action}"), &args).await;
+    });
 }
