@@ -1,6 +1,6 @@
 # Plica
 
-[Website](https://wmashr.github.io/plica/) · [Download Plica.exe for Windows x64](https://github.com/wmashr/plica/releases/latest/download/Plica.exe)
+[Website](https://wmashr.github.io/plica/) · [Download Plica Setup for Windows x64](https://github.com/wmashr/plica/releases/download/v1.1.9/Plica-Setup-1.1.9.exe)
 
 ![Plica Studio](site/studio.jpg)
 
