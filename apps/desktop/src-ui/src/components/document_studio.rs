@@ -3410,6 +3410,8 @@ pub fn DocumentStudio(
         window_event_listener(leptos::ev::keydown, move |e: web_sys::KeyboardEvent| {
             if compact.get_untracked() {
                 match e.key().as_str() {
+                    "+" | "=" => apply_anchored_zoom(visual_zoom.get_untracked()+0.1,None,false),
+                    "-" => apply_anchored_zoom(visual_zoom.get_untracked()-0.1,None,false),
                     "Escape" => set_compact.set(false),
                     "PageUp" | "ArrowLeft" => scroll_to_page(active_index.get_untracked().saturating_sub(1)),
                     "PageDown" | "ArrowRight" => scroll_to_page((active_index.get_untracked()+1).min(pages.with_untracked(Vec::len).saturating_sub(1))),

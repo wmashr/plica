@@ -1536,7 +1536,7 @@ pub fn App() -> impl IntoView {
         if let Some(win) = web_sys::window() {
             let closure = Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(
                 move |e: web_sys::KeyboardEvent| {
-                    if document().query_selector(".reader-bar").ok().flatten().is_some() { return; }
+                    if web_sys::window().and_then(|w| w.document()).and_then(|d| d.query_selector(".reader-bar").ok().flatten()).is_some() { return; }
                     let ctrl = e.ctrl_key() || e.meta_key();
                     let key = e.key();
                     let tag = e

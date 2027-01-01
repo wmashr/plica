@@ -428,6 +428,11 @@ pub fn SettingsModal(
                                             </span>
                                         </div>
                                     </label>
+                                    <details style="padding:12px">
+                                        <summary>"Credits and MIT license"</summary>
+                                        <p>"FolioWing by wmashr · Based on Paperbat by Vijay Brara (TargetZero1) and contributors."</p>
+                                        <pre style="white-space:pre-wrap;font:inherit">{include_str!("../../../../../LICENSE")}</pre>
+                                    </details>
 
                                     <div style="display:flex;gap:8px;flex-wrap:wrap">
                                         <button type="button" class="btn btn-sm btn-primary" on:click=move |_| {

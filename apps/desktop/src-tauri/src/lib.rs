@@ -60,9 +60,9 @@ static TRAY_ACTIVE: AtomicBool = AtomicBool::new(false);
 /// instead of quitting. Persisted in `settings.json`; defaults to the
 /// previous always-hide behaviour.
 #[cfg(not(target_os = "android"))]
-static CLOSE_TO_TRAY: AtomicBool = AtomicBool::new(true);
+static CLOSE_TO_TRAY: AtomicBool = AtomicBool::new(false);
 #[cfg(not(target_os = "android"))]
-static SHOW_TRAY_ICON: AtomicBool = AtomicBool::new(true);
+static SHOW_TRAY_ICON: AtomicBool = AtomicBool::new(false);
 static HAS_UNSAVED_TABS: AtomicBool = AtomicBool::new(false);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -78,11 +78,11 @@ pub struct DesktopSettings {
 }
 
 fn default_close_to_tray() -> bool {
-    true
+    false
 }
 
 fn default_show_tray_icon() -> bool {
-    true
+    false
 }
 
 impl Default for DesktopSettings {
@@ -1599,7 +1599,7 @@ async fn cmd_check_default_pdf_app() -> bool {
                 && o.status.success()
             {
                 let stdout = String::from_utf8_lossy(&o.stdout).to_ascii_lowercase();
-                return stdout.contains("paperbat.pdf");
+                return stdout.contains("foliowing.pdf");
             }
             false
         }
@@ -1612,7 +1612,7 @@ async fn cmd_check_default_pdf_app() -> bool {
                 && o.status.success()
             {
                 let stdout = String::from_utf8_lossy(&o.stdout).to_ascii_lowercase();
-                return stdout.contains("paperbat");
+                return stdout.contains("foliowing");
             }
             false
         }
@@ -1641,7 +1641,7 @@ async fn cmd_set_default_pdf_app() -> Result<String, String> {
             let exe_name = exe
                 .file_name()
                 .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_else(|| "paperbat-desktop.exe".to_string());
+                .unwrap_or_else(|| "FolioWing.exe".to_string());
             let open_cmd = format!("\"{exe_s}\" \"%1\"");
             let icon_val = format!("{exe_s},0");
             let app_key = format!(r"HKCU\Software\Classes\Applications\{exe_name}");
