@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#194eed">
+<title>Plica · PDF workspace</title><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="plica.png"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><a href="../" class="brand"><img src="icon.png" alt="">Plica</a><span class="tag">WEB</span><div class="grow"></div><button id="install" data-icon="monitor-down">Install</button><button id="theme" title="Toggle theme" data-icon="moon"></button><button id="help" data-icon="menu" title="Help and credits"></button></header>
+<main id="home">
+<section class="intro"><div class="eyebrow"><i data-icon="lock-keyhole"></i> Private by design</div><h1>Make a PDF <em>yours.</em></h1>
+<p>Read, mark up and organize PDFs right in your browser.</p></section>
+<section id="drop">
+<div class="illustration" aria-hidden="true"><div class="page"></div><div class="page"></div><div class="page"><b></b><span></span><span></span><span></span><span></span></div><i data-icon="plus"></i></div>
+<h2>Drop a PDF here</h2>
+<button class="primary" data-icon="folder-open" id="open">Choose a file</button>
+<button id="demo">Try a sample <i data-icon="arrow-right"></i></button>
+</section>
+<div class="quick"><button id="blank" data-icon="file-plus">Blank PDF</button><button data-icon="image" id="photos">Image to PDF</button><button data-icon="files" id="combine">Merge PDFs</button></div>
+<p class="note"><i data-icon="cloud-off"></i> Your documents stay on this device.</p>
+</main>
+<main id="editor" hidden>
+<div id="bar"><button data-icon="arrow-left" title="Close document" id="close"></button><strong id="filename"></strong>
+<div class="grow"></div><button data-icon="undo-2" id="undo" title="Undo"></button><button data-icon="redo-2" id="redo" title="Redo"></button><button data-icon="search" id="search" title="Search"></button><button data-icon="printer" id="print" title="Print"></button>
+<button class="primary" data-icon="download" id="save"><span>Save copy</span></button></div>
+<div id="strip"><button id="pages" data-icon="panel-left">Pages</button><span class="sep"></span>
+<button data-icon="mouse-pointer-2" data-mode="Read">Read</button><button data-icon="highlighter" data-mode="Highlight">Highlight</button><button data-icon="pen-line" data-mode="Draw">Draw</button><button data-icon="type" data-mode="Text">Text</button><button data-icon="signature" data-mode="Sign">Sign</button>
+<input type="color" id="color" aria-label="Ink color" value="#1857ee">
+<span class="sep"></span><button id="rotate" data-icon="rotate-cw" title="Rotate"></button><button id="tools" data-icon="ellipsis">Tools</button></div>
+<section id="workspace"><aside hidden><div class="panel"><b id="panelTitle">Pages</b><button title="Close sidebar" data-icon="x" id="hide"></button></div><div id="entries"></div></aside>
+<div id="viewer"><div id="paper"><canvas id="canvas"></canvas><canvas id="layer"></canvas></div></div></section>
+<div class="dock"><button id="prev" title="Previous" data-icon="chevron-left"></button><input id="num" aria-label="Page number" inputmode="numeric"><span id="total"></span><button id="next" title="Next" data-icon="chevron-right"></button><span class="sep"></span><button id="out" title="Zoom out" data-icon="zoom-out"></button><button id="fit" title="Fit width"></button><button id="in" title="Zoom in" data-icon="zoom-in"></button><button id="focus" title="Focus mode" data-icon="expand"></button></div>
+</main>
+<dialog><div class="panel"><h2 id="heading"></h2><button data-icon="x" id="dismiss" title="Close"></button></div><div id="content"></div></dialog>
+<div id="toast" role="status" hidden></div><div id="busy" hidden><b></b><span>Working on your device…</span></div>
+<input type="file" id="files" hidden>
+<script src="icons.js"></script><script src="vendor/write.js"></script><script type="module" src="app.js"></script>
+</body></html>
