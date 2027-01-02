@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plica — A PDF reader for Windows</title>
-<meta name="description" content="Read beside a lecture, mark up a document or edit a PDF. Plica is a free, offline PDF reader and editor for Windows, built in Rust.">
+<title>Plica — PDF tools for Windows, Android and the web</title>
+<meta name="description" content="Read beside a lecture, mark up a document or edit a PDF. Plica is a free PDF reader and editor for Windows, Android and the web.">
 <link rel="icon" href="icon.png">
 <style>
 *{box-sizing:border-box}
@@ -40,16 +40,23 @@ h2{font-weight:650;font-size:23px;letter-spacing:-.035em;margin-bottom:8px}
 .features p,footer{color:#4a5a77}
 footer{padding-block:28px 40px;font-size:14px;border-top:1px solid #dfe6f4;gap:22px;flex-wrap:wrap}
 @media(max-width:760px){header{height:66px}.links{gap:14px;font-size:14px}.hero{padding:42px 0}.modes{flex-direction:column;text-align:center;gap:14px}.features{grid-template-columns:1fr;gap:24px;padding:36px 0}figure{min-height:0;padding-bottom:24px}.demo{padding-top:18px;border-radius:18px}button{padding:9px 12px;font-size:14px}#detail{min-height:46px;font-size:15px}.brand{font-size:22px}}
-@media(max-width:490px){.links a[href="#views"]{display:none}.links{gap:9px;font-size:13px}}</style>
+@media(max-width:490px){.links a[href="#views"]{display:none}.links{gap:9px;font-size:13px}}.platforms{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+.platforms .download{margin:0}
+.platforms .secondary{background:white;color:var(--blue);box-shadow:inset 0 0 0 1px #c5d5ff}
+.platforms .secondary:hover{background:#edf3ff}
+@media(max-width:520px){.platforms{flex-direction:column;align-items:center}.platforms .download{justify-content:center;width:min(100%,280px)}.links a:first-child{display:none}}
+</style>
 </head>
 <body>
 <header><a class="brand" href="./"><img width="38" height="38" alt="" src="icon.png">Plica</a><div class="links"><a href="./app/" style="color:var(--blue)">Open web app</a><a href="#views">Views</a><a href="https://github.com/wmashr/plica">GitHub ↗</a></div></header>
 <main>
 <section class="hero">
-<h1>One PDF. <span>Three views.</span></h1>
-<p>Read beside a lecture or spread out to edit. Plica switches views as you resize the window.</p>
-<a class="download" href="https://github.com/wmashr/plica/releases/download/v1.1.9/Plica-Setup-1.1.9.exe"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M0 0h8v8H0zM10 0h8v8h-8zM0 10h8v8H0zM10 10h8v8h-8z"/></svg>Download for Windows</a>
-<small>Free · Windows x64 · Setup 1.1.9 · Compact and Studio require WebView2</small>
+<h1>One PDF. <span>Any screen.</span></h1>
+<p>Read beside a lecture, mark up notes and organize pages. Your files stay on your device. Tools vary by platform.</p>
+<div class="platforms"><a class="download" href="https://github.com/wmashr/plica/releases/download/v1.1.9/Plica-Setup-1.1.9.exe"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M0 0h8v8H0zM10 0h8v8h-8zM0 10h8v8H0zM10 10h8v8h-8z"/></svg>Download for Windows</a>
+<a class="download secondary" href="https://github.com/wmashr/plica/releases/download/android-v1.1.0/Plica-Android-1.1.0.apk">Android APK ↓</a>
+<a class="download secondary" href="./app/">Open web app ↗</a></div>
+<small>Windows x64 · Android 8+ (ARM64 or x86-64) · Modern browsers</small>
 </section>
 <section id="views" class="demo" aria-label="Plica screenshots">
 <div class="modes"><nav aria-label="Preview mode" role="tablist">
@@ -60,8 +67,8 @@ footer{padding-block:28px 40px;font-size:14px;border-top:1px solid #dfe6f4;gap:2
 </section>
 <section class="features">
 <div><h2>Make room for class</h2><p>Shrink the window to 280 × 240 and pin Mini above your video call. Move the pointer to bring back page controls.</p></div>
-<div><h2>Choose your layout</h2><p>Leave Auto on, or pick a view in the upper left to keep it as you resize. Press Esc in a reader view to return to Studio.</p></div>
-<div><h2>Work offline</h2><p>Open PDFs on your PC without an account. Plica uses Rust to render pages as you read and limits how many it keeps in memory.</p></div>
+<div><h2>Read on Android</h2><p>Pinch to zoom or choose up to 500% in More. Hide in bubble keeps a return button over other apps with your permission.</p></div>
+<div><h2>Work offline</h2><p>Open the web app once online to cache the reader. Edit local PDFs and download a copy before closing your tab.</p></div>
 </section>
 </main>
 <footer><span>Made by <a href="https://github.com/wmashr">wmashr</a> · Based on <a href="https://github.com/TargetZero1/paperbat">Paperbat</a> by Vijay Brara and contributors</span><a href="https://github.com/wmashr/plica/blob/main/LICENSE">MIT license</a></footer>

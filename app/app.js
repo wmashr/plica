@@ -184,7 +184,99 @@ function mark(){
  },'bookmark');
  dialog('Bookmarks',toggle,...[...marks].sort((a,b)=>a-b).map(i=>btn('Page '+i,()=>{modal.close();goto(i)},'file-text')))
 }
+function stamp(){
+ ask('Watermark all pages','Enter a short label','DRAFT',value=>edit(async d=>{
+  const font=await d.embedFont(PDFLib.StandardFonts.HelveticaBold);
+  for(const page of d.getPages()){
+   const {x,y,width,height}=page.getCropBox();
+   const size=Math.min(72,height/5,width*.8/font.widthOfTextAtSize(value,1));
+   page.drawText(value,{x:x+(width-font.widthOfTextAtSize(value,size))/2,y:y+(height-size)/2,
+    size,font,opacity:.27,color:rgb(.1,.25,.6)});
+  }
+ }));
+}
+function cropPage(){
+ ask('Crop each edge (%) · content remains in the file','0–40','5',value=>{
+  const k=Number(value)/100;
+  if(!Number.isFinite(k)||k<0||k>.4)return toast('Enter a percentage between 0 and 40.');
+  edit((d,p)=>{
+   const {x,y,width,height}=p.getMediaBox();
+   p.setCropBox(x+k*width,y+k*height,width*(1-2*k),height*(1-2*k));
+  });
+ });
+}
+function exportPages(format){
+ run(async()=>{
+  const html=format==='html',parts=html?['<!doctype html><meta charset="utf-8"><title>PDF text</title>']:[];
+  for(let i=1;i<=pdf.numPages;i++){
+   const escaped=node('div',await pageText(i)).innerHTML;
+   parts.push(html?'<h2>Page '+i+'</h2><p>'+escaped+'</p>':'## Page '+i+'\n\n    '+escaped.replace(/\n/g,'\n    '));
+  }
+  download(new Blob([parts.join('\n\n')],{type:html?'text/html':'text/markdown'}),base()+'.'+format);
+ });
+}
+function compareText(){
+ choose('application/pdf,.pdf',false,([file])=>run(async()=>{
+  const other=await parse(new Uint8Array(await file.arrayBuffer()));
+  try{
+   const rows=[];
+   for(let i=1;i<=Math.min(pdf.numPages,other.numPages);i++){
+    const a=await pageText(i);
+    const b=(await (await other.getPage(i)).getTextContent()).items.map(x=>x.str||'').join(' ');
+    if(a!==b){
+     let k=0;while(k<a.length&&a[k]===b[k])k++;
+     rows.push([i,'Page '+i+' · '+(a.slice(k,k+40)||'∅')+' → '+(b.slice(k,k+40)||'∅')]);
+    }
+   }
+   if(pdf.numPages!==other.numPages)toast('Page counts differ · '+pdf.numPages+' vs '+other.numPages);
+   else if(!rows.length)toast('Extracted text matches. Images and layout were not compared.');
+   if(rows.length)panel('Text changes · '+rows.length,rows);
+  }finally{await tasks.get(other).destroy()}
+ }));
+}
+function properties(){
+ run(async()=>{
+  const d=await PDFDocument.load(history[pos]);
+  const fields=['Title','Author','Subject'].map(key=>{
+   const label=node('label',key);
+   const input=node('input','');input.value=d['get'+key]()||'';label.append(input);
+   return {key,label,input};
+  });
+  dialog('Document properties',...fields.map(f=>f.label),btn('Apply',()=>{
+   modal.close();edit(doc=>{for(const f of fields)doc['set'+f.key](f.input.value)});
+  }));
+ });
+}
+function insertImage(){
+ choose('image/png,image/jpeg',false,([file])=>ask('Image width (% of page)','1–100','35',value=>{
+  const w=Number(value);
+  if(!(w>=1&&w<=100))return toast('Choose a width from 1 to 100.');
+  edit(async(d,p)=>{
+   const img=file.type==='image/png'?await d.embedPng(await file.arrayBuffer()):await d.embedJpg(await file.arrayBuffer());
+   const box=p.getCropBox(),size=img.scaleToFit(box.width*w/100,box.height);
+   p.drawImage(img,{x:box.x+(box.width-size.width)/2,y:box.y+(box.height-size.height)/2,...size});
+  });
+ }));
+}
+function extras(){
+ menu('Edit and export',[
+  ['files','Compare PDF text',compareText],['file-text','Document properties',properties],['image','Insert centered image',insertImage],
+  ['file-text','Watermark all pages',stamp],['files','Crop current page',cropPage],
+  ['file-check','Add page numbers',()=>edit(d=>d.getPages().forEach((p,i)=>{
+   const {x,y,width}=p.getCropBox();
+   p.drawText(String(i+1),{x:x+width/2-4,y:y+12,size:10});
+  }))],
+  ['file-text','Export HTML text',()=>exportPages('html')],
+  ['file-text','Export Markdown text',()=>exportPages('md')],
+  ['image','Download current page as JPEG',()=>canvas.toBlob(blob=>download(blob,base()+'-'+number+'.jpg'),'image/jpeg',.92)],
+  ['files','Reverse page order',()=>edit(d=>{
+   const pages=d.getPages();
+   for(let i=0;i<pages.length;i++){d.removePage(0)} for(const page of pages.reverse())d.addPage(page)
+  },pdf.numPages-number+1)]
+ ]);
+}
 click('tools',()=>menu('Document tools',[
+ ['file-text','Edit and export',extras],
  ['bookmark','Bookmarks',mark],['file-check','Fill PDF form',forms],
  ['files','Append PDFs',()=>choose('application/pdf,.pdf',true,files=>edit(d=>append(d,files)))],
  ['file-plus','Insert blank page',()=>edit((d,p)=>d.insertPage(number,[p.getWidth(),p.getHeight()]),number+1)],
