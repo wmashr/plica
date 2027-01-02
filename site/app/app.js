@@ -28,9 +28,9 @@ function choose(accept,multiple,fn){let input=$('files');input.value='';input.ac
 function download(blob,name){const a=node('a','');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 const base=()=>title.replace(/\.pdf$/i,'');
 function output(){return new Blob([history[pos]],{type:'application/pdf'})}
-function dirty(){return pdf&&history[pos]!==saved}
+function dirty(){return pdf&&(marks.length>0||history[pos]!==saved)}
 function sync(){
- $('undo').disabled=pos===0;$('redo').disabled=pos+1===history.length;$('num').value=number;$('total').textContent='/ '+pdf.numPages;
+ $('undo').disabled=pos===0&&!marks.length;$('redo').disabled=!future.length&&(marks.length>0||pos+1===history.length);$('num').value=number;$('total').textContent='/ '+pdf.numPages;
  $('prev').disabled=number<=1;$('next').disabled=number>=pdf.numPages;
  $('filename').textContent=(dirty()?'• ':'')+title;$('fit').textContent=Math.round(zoom*100)+'%';
 }
@@ -63,12 +63,12 @@ async function render(reset=false){
   canvas.style.width=width+'px';canvas.style.height=(width*raw.height/raw.width)+'px';
   if(reset){viewer.scrollTop=0;viewer.scrollLeft=0}
   renderTask=page.render({canvasContext:canvas.getContext('2d'),viewport:vp});await renderTask.promise;
-  if(id!==epoch)return;pageInfo=page;ready=true;
+  if(id!==epoch)return;pageInfo=page;ready=true;repaint();
   try{localStorage.setItem('plica:'+pdf.fingerprints[0],String(number))}catch{}
   for(let b of $('entries').children)b.classList.toggle('active',+b.dataset.page===number);
  }catch(e){if(e.name!=='RenderingCancelledException'&&id===epoch)toast('Could not draw page '+number)}
 }
-function goto(n){if(locked()||!pdf)return;number=Math.min(pdf.numPages,Math.max(1,parseInt(n)||1));render(true)}
+function goto(n){if(locked()||!pdf)return;if(marks.length){flushInk().then(ok=>{if(ok)goto(n)});return}future=[];number=Math.min(pdf.numPages,Math.max(1,parseInt(n)||1));render(true)}
 function scale(z){if(locked())return;zoom=Math.max(.4,Math.min(4,z));render()}
 let resizeTimer;
 new ResizeObserver(()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(pdf&&!locked())render()},100)}).observe(viewer);
@@ -97,7 +97,7 @@ click('photos',()=>choose('image/png,image/jpeg',true,files=>run(async()=>{
 document.ondragover=e=>{e.preventDefault();if(!pdf)$('drop').classList.add('over')};
 document.ondragleave=()=>$('drop').classList.remove('over');
 document.ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');if(pdf){toast('Close this document or use Tools to merge files.');return}const files=[...e.dataTransfer.files];if(files.length)openFiles(files)};
-click('undo',()=>step(-1));click('redo',()=>step(1));
+click('undo',()=>inkStep(-1));click('redo',()=>inkStep(1));
 click('prev',()=>goto(number-1));click('next',()=>goto(number+1));
 $('num').onchange=e=>goto(e.target.value);$('num').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 click('in',()=>scale(zoom+.2));click('out',()=>scale(zoom-.2));click('fit',()=>scale(1));
@@ -132,23 +132,80 @@ for(let b of document.querySelectorAll('[data-mode]'))b.onclick=()=>setMode(b.da
 function point(e){const r=layer.getBoundingClientRect();return [(e.clientX-r.left)*layer.width/r.width,(e.clientY-r.top)*layer.height/r.height]}
 function addOverlay(){
  const source=layer.toDataURL('image/png');
- edit(async(d,p)=>{let image=await d.embedPng(source);let {x,y,width:w,height:h}=p.getCropBox();
+ edit((d,p)=>embedLayer(d,p,source))
+}
+async function embedLayer(d,p,source){let image=await d.embedPng(source);let {x,y,width:w,height:h}=p.getCropBox();
  let angle=(p.getRotation().angle%360+360)%360;let [dx,dy]=({0:[0,0],90:[w,0],180:[w,h],270:[0,h]})[angle];
- p.drawImage(image,{x:x+dx,y:y+dy,width:angle%180?h:w,height:angle%180?w:h,rotate:degrees(angle)})})
+ p.drawImage(image,{x:x+dx,y:y+dy,width:angle%180?h:w,height:angle%180?w:h,rotate:degrees(angle)})
+}
+let marks=[],future=[],active;
+function drawMark(m,tail=false){
+ const w=layer.width,h=layer.height;
+ ctx.fillStyle=ctx.strokeStyle=m.color;ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=w/m.weight;
+ const p=m.points;
+ if(m.kind==='Highlight'){
+  ctx.globalAlpha=.4;ctx.fillRect(p[0][0]*w,p[0][1]*h,(p.at(-1)[0]-p[0][0])*w,(p.at(-1)[1]-p[0][1])*h);ctx.globalAlpha=1;return;
+ }
+ const i=tail?Math.max(0,p.length-2):0;
+ ctx.beginPath();ctx.moveTo(p[i][0]*w,p[i][1]*h);
+ for(let j=i+1;j<p.length;j++)ctx.lineTo(p[j][0]*w,p[j][1]*h);
+ if(p.length===1)ctx.lineTo(p[0][0]*w+.01,p[0][1]*h);
+ ctx.stroke();
+}
+function repaint(){ctx.clearRect(0,0,layer.width,layer.height);for(const m of marks)drawMark(m);sync()}
+function inkStep(dir){
+ if(dir<0&&marks.length)future.push(marks.pop());
+ else if(dir>0&&future.length)marks.push(future.pop());
+ else {future=[];step(dir);return}
+ repaint();
+}
+async function flushInk(){
+ const pending=marks;
+ const source=layer.toDataURL();
+ busy=true;
+ try{
+  const doc=await PDFDocument.load(history[pos]);
+  await embedLayer(doc,doc.getPage(number-1),source);
+  const bytes=await doc.save();
+  marks=[];future=[];
+  await commit(bytes,number);
+  return true;
+ }catch(e){marks=pending;repaint();toast('Could not apply ink. Your strokes are still here.');return false}
+ finally{busy=false}
+}
+document.addEventListener('click',async e=>{
+ const button=e.target.closest('button');
+ if(!pdf||!button||button.closest('dialog'))return;
+ if(busy||stroke){e.preventDefault();e.stopImmediatePropagation();return}
+ if(['undo','redo'].includes(button.id)||button.dataset.mode&&button.dataset.mode!=='Text')return;
+ if(!marks.length){future=[];sync();return}
+ e.preventDefault();e.stopImmediatePropagation();
+ if(await flushInk())button.click();
+},true);
+function trackPoint(e){
+ const [x,y]=point(e);active.points.push([x/layer.width,y/layer.height]);
 }
 layer.onpointerdown=e=>{
  if(locked()||!ready||!e.isPrimary||mode==='Read')return;
- const [x,y]=point(e);down=[x,y];ctx.clearRect(0,0,layer.width,layer.height);
- ctx.strokeStyle=ctx.fillStyle=$('color').value;ctx.lineJoin=ctx.lineCap='round';
- ctx.lineWidth=layer.width/(mode==='Sign'?380:265);
- if(mode==='Text'){ask('Add text','Type here','',text=>{ctx.font=(layer.width/37)+'px sans-serif';ctx.fillText(text,x,y,Math.max(layer.width-x,1));addOverlay()});return}
- layer.setPointerCapture(e.pointerId);stroke=true;ctx.beginPath();ctx.moveTo(x,y)
+ if(mode==='Text'){
+  const [x,y]=point(e);
+  ask('Add text','Type here','',text=>{ctx.fillStyle=$('color').value;ctx.font=(layer.width/37)+'px sans-serif';ctx.fillText(text,x,y,Math.max(layer.width-x,1));addOverlay()});return
+ }
+ layer.setPointerCapture(e.pointerId);stroke=true;
+ active={kind:mode,color:$('color').value,weight:mode==='Sign'?380:265,points:[]};
+ trackPoint(e);drawMark(active);
 };
-layer.onpointermove=e=>{if(!stroke||!e.isPrimary)return;const [x,y]=point(e);if(mode==='Highlight'){ctx.clearRect(0,0,layer.width,layer.height);ctx.globalAlpha=.4;ctx.fillRect(...down,x-down[0],y-down[1]);ctx.globalAlpha=1}else{ctx.lineTo(x,y);ctx.stroke()}};
-layer.onpointerup=e=>{if(!stroke||!e.isPrimary)return;stroke=false;addOverlay()};
-layer.onpointercancel=()=>{stroke=false;ctx.clearRect(0,0,layer.width,layer.height)};
-
-
+layer.onpointermove=e=>{
+ if(!stroke||!e.isPrimary)return;
+ if(active.kind==='Highlight'){active.points.length=1;trackPoint(e);repaint();drawMark(active);return}
+ const samples=e.getCoalescedEvents?.();
+ for(const sample of samples?.length?samples:[e]){trackPoint(sample);drawMark(active,true)}
+};
+layer.onpointerup=e=>{
+ if(!stroke||!e.isPrimary)return;
+ trackPoint(e);stroke=false;marks.push(active);future=[];active=null;repaint();
+};
+layer.onpointercancel=()=>{stroke=false;active=null;repaint()};
 function extract(){
  ask('Extract pages','Example: 1-3, 5',String(number),s=>run(async()=>{
   let indices=[];
@@ -291,7 +348,7 @@ click('tools',()=>menu('Document tools',[
 function theme(dark){document.documentElement.classList.toggle('dark',dark);$('theme').innerHTML=icons[dark?'sun':'moon']}
 theme(localStorage.getItem('theme')==='dark');
 click('theme',()=>{const dark=!document.documentElement.classList.contains('dark');theme(dark);localStorage.setItem('theme',dark?'dark':'light')});
-click('help',()=>{let link=node('a','Plica on GitHub ↗');link.href='https://github.com/wmashr/plica';dialog('About Plica',node('p','Open a PDF, choose a tool and mark the page. Each stroke is applied to your working copy. Save a copy before closing the tab.'),node('p','Use the arrow keys to turn pages, Ctrl+F to search and Ctrl+S to save. This app processes documents in your browser. Page positions and bookmarks stay on this device.'),node('p','Made by wmashr. Based on Paperbat by Vijay Brara and contributors. Web edition uses Mozilla PDF.js, pdf-lib and Lucide.'),link)});
+click('help',()=>{let link=node('a','Plica on GitHub ↗');link.href='https://github.com/wmashr/plica';dialog('About Plica',node('p','Open a PDF, choose a tool and mark the page. Sketch continuously. Save a copy to include your ink. Save a copy before closing the tab.'),node('p','Use the arrow keys to turn pages, Ctrl+F to search and Ctrl+S to save. This app processes documents in your browser. Page positions and bookmarks stay on this device.'),node('p','Made by wmashr. Based on Paperbat by Vijay Brara and contributors. Web edition uses Mozilla PDF.js, pdf-lib and Lucide.'),link)});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e});
 click('install',()=>{
  const install=btn('Install Plica',async()=>{modal.close();await installEvent.prompt();installEvent=null},'monitor-down');install.className='primary';
@@ -309,3 +366,75 @@ window.onkeydown=e=>{
  else if(key==='escape'){if(stroke)return;setMode('Read');sidebar.hidden=true;document.body.classList.remove('focus');$('focus').innerHTML=icons.expand}
 };
 
+function quickNote(){
+ const note=node('textarea',''),status=node('p','Type a note or download a TinyASR pack (~35 MB) once. Audio stays on this device.'),
+ language=node('select',''),load=btn('Download / load TinyASR',prepare),mic=btn('Record up to 60 seconds',record);
+ note.placeholder='Notes for page '+number;note.rows=5;note.maxLength=850;
+ for(const [code,text] of [['en','English'],['si','සිංහල · Sinhala']])language.add(new Option(text,code));
+ const save=btn('Insert note page after page '+number,()=>{
+  if(!note.value.trim())return;
+  const c=document.createElement('canvas');c.width=1190;c.height=1684;
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#194dee';g.font='bold 38px sans-serif';
+  g.fillText('Notes   /   Page '+number,76,112);g.fillStyle='#172436';g.font='32px sans-serif';
+  let y=201;
+  for(const line of note.value.split('\n')){
+   let row='';
+   for(const word of line.split(/(\s+)/)){
+    if(g.measureText(row+word).width>1038&&row){g.fillText(row,76,y,1038);y+=49;row=''}
+    row+=word;
+   }
+   g.fillText(row,76,y,1038);y+=49;
+  }
+  if(y>1650){status.textContent='Shorten the note to fit one page.';return}
+  modal.close();
+  edit(async d=>{
+   const img=await d.embedPng(c.toDataURL());
+   d.insertPage(number,[595,842]).drawImage(img,{width:595,height:842,x:0,y:0});
+  },number+1);
+ });
+ let worker,stream,rec,timer,closed=false;
+ function stop(){clearTimeout(timer);if(rec?.state==='recording')rec.stop();stream?.getTracks().forEach(t=>t.stop())}
+ function reset(){stop();worker?.terminate();load.disabled=false;mic.disabled=true;language.disabled=false;save.disabled=false}
+ function failed(msg){reset();status.textContent=msg||'Unable to start speech recognition.'}
+ function prepare(){
+  reset();load.disabled=language.disabled=true;status.textContent='Loading language pack…';
+  worker=new Worker('./speech.js');
+  worker.onerror=e=>failed(e.message);
+  worker.onmessage=({data})=>{
+   if(data.error)return failed(data.error);
+   mic.disabled=save.disabled=false;mic.textContent='Record up to 60 seconds';
+   if(data.ready){status.textContent='Ready for on-device dictation.';return}
+   if(data.text)note.value+=(note.value?' ':'')+data.text;
+   status.textContent=data.text?'Review your note before inserting it.':'No speech detected. Try again.';
+  };
+  worker.postMessage({lang:language.value});
+ }
+ async function record(){
+  if(rec?.state==='recording'){stop();return}
+  try{
+   mic.disabled=save.disabled=true;
+   stream=await navigator.mediaDevices.getUserMedia({audio:true});
+   if(closed){stop();return}
+   rec=new MediaRecorder(stream);const chunks=[];
+   rec.ondataavailable=e=>chunks.push(e.data);
+   rec.onstop=async()=>{
+    stop();if(closed)return;
+    mic.disabled=true;status.textContent='Transcribing locally…';
+    try{
+     const audio=await new OfflineAudioContext(1,1,16000).decodeAudioData(await new Blob(chunks).arrayBuffer());
+     if(!closed)worker.postMessage({audio:audio.getChannelData(0)});
+    }catch{failed('Could not decode audio. Try recording again.')}
+   };
+   rec.start();mic.textContent='Stop recording';mic.disabled=false;status.textContent='Recording…';timer=setTimeout(stop,60000);
+  }catch{failed('Recording unavailable. Check microphone permission or type your note.')}
+ }
+ mic.disabled=true;save.className='primary';const credit=node('a','TinyASR · Apache 2.0');credit.href='./vendor/TinyASR-LICENSE.txt';credit.target='_blank';
+ const remove=btn('Remove downloaded speech packs',async()=>{
+  reset();
+  try{await caches.delete('plica-speech-v1');status.textContent='Speech downloads removed.'}
+  catch{status.textContent='Could not clear the speech cache.'}
+ });
+ dialog('Quick note',note,save,status,language,load,mic,remove,credit);
+ modal.addEventListener('close',()=>{closed=true;reset()},{once:true});
+}
+click('note',quickNote);
